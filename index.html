@@ -5,6 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>TRxPATEL AR</title>
     <!-- Tailwind CSS -->
+    <script>
+    window.addEventListener('error', function (e) {
+        var b = document.getElementById('errBanner');
+        if (!b) { b = document.createElement('div'); b.id = 'errBanner'; b.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#7f1d1d;color:#fff;font:11px monospace;padding:6px 8px;max-height:30vh;overflow:auto'; (document.body || document.documentElement).appendChild(b); }
+        b.textContent = 'Error: ' + (e.message || 'script failed to load') + (e.lineno ? ' (line ' + e.lineno + ')' : '') + (e.target && e.target.src ? ' — ' + e.target.src : '');
+    }, true);
+    </script>
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Three.js 3D Engine -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -602,12 +609,8 @@
 
         // ==================== INIT ====================
         function init() {
-            renderCategoryTabs();
-            renderWeaponGrid();
-            initArmory3DPreview();
-            selectWeapon(WEAPONS[0].id);
-            renderLobbyRoster();
-            bindFireButton();
+            [renderCategoryTabs, renderWeaponGrid, initArmory3DPreview, () => selectWeapon(WEAPONS[0].id), renderLobbyRoster, bindFireButton]
+                .forEach(fn => { try { fn(); } catch (e) { console.error(e); window.dispatchEvent(new ErrorEvent('error', { message: e.message })); } });
         }
 
         function showToast(msg) {
@@ -1437,6 +1440,17 @@
         }
 
         function createDetailedGunMesh(cat, skin, weaponId = 'm416') {
+            try { return createDetailedGunMeshInner(cat, skin, weaponId); }
+            catch (e) {
+                console.error('Gun build failed', e);
+                const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: skin.body, metalness: 0.6, roughness: 0.4 });
+                const r = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.09, 0.4), m); g.add(r);
+                const b = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.3, 10), m); b.rotation.x = Math.PI / 2; b.position.z = -0.35; g.add(b);
+                g.userData.muzzle = new THREE.Vector3(0, 0, -0.52); g.userData.sightY = 0.07; g.userData.grip = new THREE.Vector3(0, -0.05, 0.1);
+                return g;
+            }
+        }
+        function createDetailedGunMeshInner(cat, skin, weaponId = 'm416') {
             const g = new THREE.Group();
             const V3 = THREE.Vector3;
             const tex = createGunCanvasTexture(weaponId, skin);
